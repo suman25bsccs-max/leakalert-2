@@ -5,8 +5,11 @@ import '../services/leak_alert_storage.dart';
 import '../theme/leak_alert_theme.dart';
 import '../widgets/responsive_layout.dart';
 import 'leak_alerts_screen.dart';
+import 'leak_blueprint_screen.dart';
 import 'leak_dashboard_screen.dart';
 import 'leak_report_screen.dart';
+import 'leak_sensors_screen.dart';
+import 'leak_settings_screen.dart';
 
 class LeakAlertApp extends StatelessWidget {
   const LeakAlertApp({super.key, this.storage});
@@ -34,11 +37,19 @@ class LeakAlertShell extends StatefulWidget {
 }
 
 class _LeakAlertShellState extends State<LeakAlertShell> {
-  static const _titles = ['Overview', 'Alerts', 'Report'];
+  static const _titles = [
+    'Dashboard',
+    'House Blueprint',
+    'Sensors',
+    'Alerts',
+    'Settings',
+  ];
   static const _subtitles = [
     'Water leak monitoring & incident summary',
+    'Monitored zones and shutoff points across your home',
+    'Connected leak detectors and battery health',
     'Review and update reported leak incidents',
-    'Submit a new water leak alert',
+    'Configure notifications, shutoff rules, and preferences',
   ];
 
   late final LeakAlertStorage _storage = widget.storage ?? LeakAlertStorage();
@@ -61,7 +72,7 @@ class _LeakAlertShellState extends State<LeakAlertShell> {
     final updated = [alert, ..._alerts];
     setState(() {
       _alerts = updated;
-      _selectedIndex = 1;
+      _selectedIndex = 3;
     });
     await _storage.saveAlerts(updated);
   }
@@ -78,19 +89,36 @@ class _LeakAlertShellState extends State<LeakAlertShell> {
     setState(() => _selectedIndex = index);
   }
 
+  void _openReportSheet() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => LeakReportScreen(
+          onSubmit: (alert) async {
+            await _addAlert(alert);
+            if (context.mounted) {
+              Navigator.of(context).pop();
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
       LeakDashboardScreen(
         alerts: _alerts,
-        onReportTap: () => _selectIndex(2),
-        onViewAlertsTap: () => _selectIndex(1),
+        onReportTap: _openReportSheet,
+        onViewAlertsTap: () => _selectIndex(3),
       ),
+      const LeakBlueprintScreen(),
+      const LeakSensorsScreen(),
       LeakAlertsScreen(
         alerts: _alerts,
         onStatusChanged: _updateStatus,
       ),
-      LeakReportScreen(onSubmit: _addAlert),
+      const LeakSettingsScreen(),
     ];
 
     return LayoutBuilder(
@@ -104,7 +132,7 @@ class _LeakAlertShellState extends State<LeakAlertShell> {
               title: _titles[_selectedIndex],
               subtitle: _subtitles[_selectedIndex],
               showMenuButton: !isDesktop && !isTablet,
-              onReportTap: () => _selectIndex(2),
+              onReportTap: _openReportSheet,
             ),
             const Divider(height: 1),
             Expanded(
@@ -149,7 +177,17 @@ class _LeakAlertShellState extends State<LeakAlertShell> {
                     NavigationRailDestination(
                       icon: Icon(Icons.dashboard_outlined),
                       selectedIcon: Icon(Icons.dashboard),
-                      label: Text('Overview'),
+                      label: Text('Dashboard'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.home_work_outlined),
+                      selectedIcon: Icon(Icons.home_work),
+                      label: Text('Blueprint'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.sensors_outlined),
+                      selectedIcon: Icon(Icons.sensors),
+                      label: Text('Sensors'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.notifications_outlined),
@@ -157,9 +195,9 @@ class _LeakAlertShellState extends State<LeakAlertShell> {
                       label: Text('Alerts'),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.add_alert_outlined),
-                      selectedIcon: Icon(Icons.add_alert),
-                      label: Text('Report'),
+                      icon: Icon(Icons.settings_outlined),
+                      selectedIcon: Icon(Icons.settings),
+                      label: Text('Settings'),
                     ),
                   ],
                 ),
@@ -190,7 +228,17 @@ class _LeakAlertShellState extends State<LeakAlertShell> {
               NavigationDestination(
                 icon: Icon(Icons.dashboard_outlined),
                 selectedIcon: Icon(Icons.dashboard),
-                label: 'Overview',
+                label: 'Dashboard',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.home_work_outlined),
+                selectedIcon: Icon(Icons.home_work),
+                label: 'Blueprint',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.sensors_outlined),
+                selectedIcon: Icon(Icons.sensors),
+                label: 'Sensors',
               ),
               NavigationDestination(
                 icon: Icon(Icons.notifications_outlined),
@@ -198,9 +246,9 @@ class _LeakAlertShellState extends State<LeakAlertShell> {
                 label: 'Alerts',
               ),
               NavigationDestination(
-                icon: Icon(Icons.add_alert_outlined),
-                selectedIcon: Icon(Icons.add_alert),
-                label: 'Report',
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings),
+                label: 'Settings',
               ),
             ],
           ),
@@ -222,9 +270,11 @@ class _Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = const [
-      (icon: Icons.dashboard_rounded, label: 'Overview'),
+      (icon: Icons.dashboard_rounded, label: 'Dashboard'),
+      (icon: Icons.home_work_rounded, label: 'House Blueprint'),
+      (icon: Icons.sensors_rounded, label: 'Sensors'),
       (icon: Icons.notifications_rounded, label: 'Alerts'),
-      (icon: Icons.add_alert_rounded, label: 'Report'),
+      (icon: Icons.settings_rounded, label: 'Settings'),
     ];
 
     return Container(
@@ -308,14 +358,16 @@ class _SidebarTile extends StatelessWidget {
                 size: 22,
               ),
               const SizedBox(width: 12),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected
-                      ? LeakAlertTheme.primaryBlue
-                      : LeakAlertTheme.textPrimary,
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected
+                        ? LeakAlertTheme.primaryBlue
+                        : LeakAlertTheme.textPrimary,
+                  ),
                 ),
               ),
             ],
